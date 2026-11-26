@@ -1,0 +1,30 @@
+﻿{
+  "project_name": "LatestUpdate24 Shorts Automation",
+  "channel_name": "Latest Update 24",
+  "language": "hi-IN",
+  "video": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "min_duration_seconds": 30,
+    "max_duration_seconds": 60
+  },
+  "schedule": {
+    "shorts_per_day": 1,
+    "auto_publish": false
+  },
+  "content": {
+    "default_language": "Hindi",
+    "allow_hinglish": true,
+    "require_sources": true,
+    "avoid_duplicate_topics": true
+  },
+  "output": {
+    "directory": "output",
+    "video_format": "mp4",
+    "save_script": true,
+    "save_subtitles": true,
+    "save_thumbnail": true,
+    "save_metadata": true
+  }
+}

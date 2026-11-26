@@ -1,0 +1,22 @@
+﻿{
+  "sources": [
+    {
+      "name": "Google Android Developers Blog",
+      "url": "https://android-developers.googleblog.com/feeds/posts/default",
+      "category": "android",
+      "enabled": true
+    },
+    {
+      "name": "Google Technology Blog",
+      "url": "https://blog.google/technology/rss/",
+      "category": "technology",
+      "enabled": true
+    },
+    {
+      "name": "Google AI Blog",
+      "url": "https://blog.google/technology/ai/rss/",
+      "category": "ai",
+      "enabled": true
+    }
+  ]
+}

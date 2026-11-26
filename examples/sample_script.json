@@ -1,0 +1,109 @@
+{
+  "title": "PM Surya Ghar Yojana: 300 Unit Free Bijli aur ₹78,000 Subsidy",
+  "description": "PM Surya Ghar Muft Bijli Yojana mein rooftop solar par subsidy, eligibility aur apply karne ka tarika.\nVideo mein sab main points sirf 1 minute mein.",
+  "tags": [
+    "PM Surya Ghar Muft Bijli Yojana",
+    "PM Surya Ghar subsidy",
+    "rooftop solar subsidy",
+    "free bijli yojana",
+    "solar panel subsidy India",
+    "sarkari yojana"
+  ],
+  "official_source": "",
+  "scenes": [
+    {
+      "template": "hook",
+      "headline": "FREE BIJLI",
+      "subline": "up to 300 units/month",
+      "tagline": "PM Surya Ghar Muft Bijli Yojana",
+      "button": "Here's how to get it",
+      "narration_hinglish": "Ab milegi free bijli! PM Surya Ghar Muft Bijli Yojana mein har mahine 300 unit tak muft bijli.",
+      "narration_tts": "अब मिलेगी फ्री बिजली! पीएम सूर्य घर मुफ़्त बिजली योजना में हर महीने तीन सौ यूनिट तक मुफ़्त बिजली।"
+    },
+    {
+      "template": "stat",
+      "tag": "THE SCHEME",
+      "big": "1 CRORE",
+      "big_label": "households targeted",
+      "box_label": "Outlay",
+      "box_value": "₹75,021 crore",
+      "line1": "Rooftop solar + net meter",
+      "line2": "Surplus goes to the grid",
+      "narration_hinglish": "Sarkar ka lakshya hai 1 crore ghar, aur is yojana ka budget hai 75,021 crore rupaye.",
+      "narration_tts": "सरकार का लक्ष्य है एक करोड़ घर, और इस योजना का बजट है पचहत्तर हज़ार इक्कीस करोड़ रुपये।"
+    },
+    {
+      "template": "bars",
+      "tag": "SUBSIDY",
+      "title": "Central subsidy by size",
+      "bars": [
+        {
+          "label": "1 kW",
+          "value": 30000,
+          "prefix": "₹",
+          "suffix": ""
+        },
+        {
+          "label": "2 kW",
+          "value": 60000,
+          "prefix": "₹",
+          "suffix": ""
+        },
+        {
+          "label": "3 kW+",
+          "value": 78000,
+          "prefix": "₹",
+          "suffix": ""
+        }
+      ],
+      "footer1": "Max ₹78,000 per home",
+      "footer2": "Paid via DBT to your bank account",
+      "footer3": "Some states add a top-up",
+      "narration_hinglish": "Subsidy 1 kilowatt par 30 hazaar, 2 par 60 hazaar, aur 3 kilowatt ya zyada par adhiktam 78 hazaar rupaye.",
+      "narration_tts": "सब्सिडी एक किलोवाट पर तीस हज़ार, दो पर साठ हज़ार, और तीन किलोवाट या ज़्यादा पर अधिकतम अठहत्तर हज़ार रुपये।"
+    },
+    {
+      "template": "checklist",
+      "tag": "ELIGIBILITY",
+      "title": "Are you eligible?",
+      "items": [
+        "Indian citizen",
+        "Own a house with a shadow-free roof",
+        "Active residential electricity connection",
+        "No earlier solar subsidy at that address",
+        "DISCOM feasibility approval"
+      ],
+      "note": "Tenants can't apply",
+      "narration_hinglish": "Eligible hone ke liye apna ghar, shadow-free chhat aur residential bijli connection chahiye, aur pehle solar subsidy na li ho. Kiraayedaar apply nahi kar sakte.",
+      "narration_tts": "पात्र होने के लिए अपना घर, छाया-मुक्त छत और रिहायशी बिजली कनेक्शन चाहिए, और पहले सोलर सब्सिडी न ली हो। किराएदार आवेदन नहीं कर सकते।"
+    },
+    {
+      "template": "steps",
+      "tag": "HOW TO APPLY",
+      "title": "7 steps to solar",
+      "steps": [
+        "Register on pmsuryaghar.gov.in",
+        "Submit application",
+        "DISCOM feasibility approval",
+        "Install via empanelled vendor",
+        "Submit work completion report",
+        "Inspection + net meter",
+        "Subsidy lands in your bank"
+      ],
+      "note": "Subsidy in ~30-45 working days",
+      "narration_hinglish": "pmsuryaghar.gov.in par register karein, DISCOM approval lein, vendor se panel aur net meter lagwayein, aur 30 se 45 working days mein subsidy bank account mein aayegi.",
+      "narration_tts": "पीएम सूर्य घर डॉट गव डॉट इन पर रजिस्टर करें, डिस्कॉम की मंज़ूरी लें, वेंडर से पैनल और नेट मीटर लगवाएँ, और तीस से पैंतालीस कामकाजी दिनों में सब्सिडी बैंक खाते में आएगी।"
+    },
+    {
+      "template": "cta",
+      "line1": "Apply only on the",
+      "line2": "official portal",
+      "url": "pmsuryaghar.gov.in",
+      "note": "Avoid middlemen",
+      "follow1": "FOLLOW for more",
+      "follow2": "Govt scheme updates",
+      "narration_hinglish": "Sirf official portal par apply karein, dalaalon se bachein. Aisi jaankari ke liye Latest Update 24 ko follow karein.",
+      "narration_tts": "सिर्फ़ ऑफ़िशियल पोर्टल पर आवेदन करें, दलालों से बचें। ऐसी जानकारी के लिए लेटेस्ट अपडेट ट्वेंटी फोर को फ़ॉलो करें।"
+    }
+  ]
+}

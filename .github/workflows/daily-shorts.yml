@@ -1,0 +1,149 @@
+name: Daily Shorts
+
+# 3 runs a day (IST 09:00, 14:00, 19:00). Each run turns the newest unprocessed article
+# into ONE Short. If there is no new article the run ends quietly.
+on:
+  schedule:
+    - cron: "30 3 * * *"
+    - cron: "30 8 * * *"
+    - cron: "30 13 * * *"
+  workflow_dispatch:
+    inputs:
+      post_id:
+        description: "WordPress post ID to (re)build. Empty = newest unprocessed post"
+        required: false
+        default: ""
+      privacy:
+        description: "YouTube privacy for this run (empty = repo variable YT_PRIVACY, default private)"
+        required: false
+        default: ""
+      skip_upload:
+        description: "Only build the video (review it), do not upload"
+        type: boolean
+        default: false
+
+concurrency:
+  group: daily-shorts
+  cancel-in-progress: false
+
+permissions:
+  contents: write   # the state ledger (state/processed.json) is committed back
+
+env:
+  SITE_URL: ${{ vars.SITE_URL || 'https://latestupdate24.com' }}
+  TTS_ENGINE: ${{ vars.TTS_ENGINE || 'auto' }}
+  EDGE_VOICE: ${{ vars.EDGE_VOICE || 'hi-IN-SwaraNeural' }}
+  ANTHROPIC_MODEL: ${{ vars.ANTHROPIC_MODEL || 'claude-sonnet-5-5' }}
+  LLM_PROVIDER: ${{ vars.LLM_PROVIDER || 'auto' }}
+  GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.8-flash' }}
+  MAX_AGE_DAYS: ${{ vars.MAX_AGE_DAYS || '3' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    outputs:
+      built: ${{ steps.build.outputs.built }}
+      dir: ${{ steps.build.outputs.dir }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install ffmpeg + Python deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          pip install -r requirements.txt
+
+      - name: Cache TTS models
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/shorts-tts
+          key: tts-models-v1
+
+      - name: Build video (article -> script -> voice -> render)
+        id: build
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          POST_ID: ${{ github.event.inputs.post_id }}
+        run: python -m shorts.cli build --post-id "$POST_ID" --out out
+
+      - name: Save video package
+        if: steps.build.outputs.built == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: shorts-package
+          path: out/${{ steps.build.outputs.id }}
+          retention-days: 14
+
+      - name: Send to Telegram for review
+        if: steps.build.outputs.built == 'true'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python -m shorts.cli notify --dir "${{ steps.build.outputs.dir }}"
+
+      - name: Commit state ledger
+        if: steps.build.outputs.built == 'true'
+        run: |
+          git config user.name "shorts-bot"
+          git config user.email "shorts-bot@users.noreply.github.com"
+          git add state/processed.json
+          git diff --cached --quiet || { git commit -m "state: built ${{ steps.build.outputs.id }} [skip ci]"; git pull --rebase -q; git push -q; }
+
+      - name: Tell me if the build failed
+        if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          python -m shorts.cli message --text "❌ Daily Shorts build fail hua: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" || true
+
+  upload:
+    name: Review and approve, then upload
+    needs: build
+    if: needs.build.outputs.built == 'true' && github.event.inputs.skip_upload != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Create an Environment called "youtube-upload" and add yourself as a required reviewer:
+    # the job then waits for your approval (GitHub mobile app works) before anything is published.
+    environment: youtube-upload
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: shorts-package
+          path: ${{ needs.build.outputs.dir }}
+
+      - name: Upload to YouTube
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          PRIVACY_INPUT: ${{ github.event.inputs.privacy }}
+          PRIVACY_VAR: ${{ vars.YT_PRIVACY }}
+          OUT_DIR: ${{ needs.build.outputs.dir }}
+        run: |
+          python -m shorts.cli upload --dir "$OUT_DIR" --privacy "${PRIVACY_INPUT:-${PRIVACY_VAR:-private}}"
+
+      - name: Commit state ledger
+        run: |
+          git config user.name "shorts-bot"
+          git config user.email "shorts-bot@users.noreply.github.com"
+          git add state/processed.json
+          git diff --cached --quiet || { git commit -m "state: uploaded [skip ci]"; git pull --rebase -q; git push -q; }

@@ -1,0 +1,26 @@
+# OPTIONAL: if your existing article pipeline already writes last_article.json + an image
+# (like your "latestupdate24-run-N" output), copy the "Make Short" step below INTO that workflow
+# right after the step that creates the article, instead of using the WordPress-polling workflow.
+# Rename this file so it does not end in .example.yml if you want to run it standalone.
+#
+#   - name: Make Short from the article we just wrote
+#     env:
+#       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+#     run: |
+#       pip install -r shorts/requirements.txt
+#       python -m shorts.cli build \
+#         --article-json last_article.json \
+#         --image path/to/article-image.jpg \
+#         --link "https://latestupdate24.com/<slug>/" \
+#         --out out
+#
+# Then upload/notify exactly as in daily-shorts.yml.
+name: Example only (disabled)
+on:
+  workflow_dispatch:
+jobs:
+  noop:
+    if: false
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "see comments at the top of this file"

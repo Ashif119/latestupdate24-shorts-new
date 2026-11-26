@@ -1,0 +1,110 @@
+﻿name: Generate LatestUpdate24 Short
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: latestupdate24-short-generation
+  cancel-in-progress: false
+
+jobs:
+  generate-short:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Verify required logo and environment
+        run: |
+          test -f assets/branding/latestupdate24_logo.png
+          python --version
+          ffmpeg -version
+          ffprobe -version
+          mkdir -p output assets/scenes
+
+      - name: Discover RSS topics
+        run: python -m src.topic_discovery
+
+      - name: Generate script with Gemini
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python -m src.script_writer
+
+      - name: Validate script
+        run: python -m src.validate_script
+
+      - name: Generate Hindi voiceover
+        run: python -m src.generate_voiceover
+
+      - name: Generate subtitles
+        run: python -m src.generate_subtitles
+
+      - name: Generate topic-based scene graphics
+        run: python -m src.generate_topic_graphics
+
+      - name: Generate CTA graphic
+        run: python -m src.generate_cta_github
+
+      - name: Render video with logo and CTA
+        run: python -m src.render_video_v11
+
+      - name: Generate YouTube metadata
+        run: python -m src.generate_youtube_metadata
+
+      - name: Verify generated artifacts
+        run: |
+          test -s output/latestupdate24_shorts_v11_logo.mp4
+          test -s output/draft_script.json
+          test -s output/subtitles.srt
+          test -s output/youtube_metadata.json
+          ffprobe -v error \
+            -show_entries format=duration \
+            -of default=noprint_wrappers=1:nokey=1 \
+            output/latestupdate24_shorts_v11_logo.mp4
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          metadata = json.loads(Path("output/youtube_metadata.json").read_text(encoding="utf-8"))
+          assert metadata.get("upload_status") == "NOT_UPLOADED", metadata
+          assert metadata.get("requires_human_review") is True, metadata
+          print("Metadata review gate: PASS")
+          print("YouTube upload: DISABLED")
+          PY
+
+      - name: Upload review artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: latestupdate24-short-review
+          path: |
+            output/topics.json
+            output/draft_script.json
+            output/voiceover.mp3
+            output/subtitles.srt
+            output/youtube_metadata.json
+            output/latestupdate24_shorts_v11_logo.mp4
+            assets/scenes/scene_*.png
+          if-no-files-found: warn
+          retention-days: 7
