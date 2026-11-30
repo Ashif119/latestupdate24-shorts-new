@@ -114,16 +114,30 @@ def fetch_wp_latest(done_ids: set[str], img_root: Path, post_id: str = "") -> Ar
         return _wp_to_article(r.json(), img_root / str(post_id))
     r = requests.get(api, params={"per_page": 15, "orderby": "date", "order": "desc", "_embed": 1},
                      headers=UA, timeout=60)
+    print(f"[articles] GET {api} -> HTTP {r.status_code}, {len(r.content)} bytes")
     r.raise_for_status()
+    try:
+        posts = r.json()
+    except ValueError:
+        raise RuntimeError("WordPress API did not return JSON (a firewall/security plugin may block GitHub): "
+                           + r.text[:200].replace("\n", " "))
+    if not isinstance(posts, list):
+        raise RuntimeError(f"unexpected WordPress API reply: {str(posts)[:200]}")
+    print(f"[articles] API returned {len(posts)} published posts; MAX_AGE_DAYS={MAX_AGE_DAYS} "
+          f"(0 = no age limit); already processed: {len(done_ids)}")
     now = datetime.now(timezone.utc)
-    for p in r.json():
-        if str(p["id"]) in done_ids:
-            continue
+    for p in posts:
+        pid = str(p["id"])
         try:
             age = (now - datetime.fromisoformat(p["date_gmt"]).replace(tzinfo=timezone.utc)).total_seconds() / 86400
         except Exception:
             age = 0
-        if age > MAX_AGE_DAYS:
+        if pid in done_ids:
+            print(f"[articles]   post {pid} ({age:.1f} days old): skipped, already processed")
             continue
-        return _wp_to_article(p, img_root / str(p["id"]))
+        if MAX_AGE_DAYS > 0 and age > MAX_AGE_DAYS:
+            print(f"[articles]   post {pid} ({age:.1f} days old): skipped, older than MAX_AGE_DAYS")
+            continue
+        print(f"[articles]   post {pid} ({age:.1f} days old): selected")
+        return _wp_to_article(p, img_root / pid)
     return None
