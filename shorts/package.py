@@ -43,7 +43,7 @@ def youtube_metadata(article: Article, script: dict, warnings: list[str]) -> dic
             f"Poora article: {article.link or SITE_URL}"]
     if official:
         desc.append(f"Official source: {official}")
-    desc += ["", "Yeh video article ki jaankari par based hai. Apply karne se pehle official website par details zaroor verify karein.",
+    desc += ["", "Yeh video article ki jaankari par based hai. Koi bhi faisla lene se pehle official source par details zaroor verify karein.",
              "Voiceover: AI-generated.", "", " ".join(dict.fromkeys(hashtags))]
     return {
         "article_id": article.id,

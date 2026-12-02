@@ -10,7 +10,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from shorts import articles, scriptgen, state  # noqa: E402
+from shorts import articles, policy, scriptgen, state  # noqa: E402
 
 ART = articles.load_json_article(ROOT / "examples" / "sample_article.json", ROOT / "examples" / "sample_article.jpg")
 SCRIPT = json.loads((ROOT / "examples" / "sample_script.json").read_text(encoding="utf-8"))
@@ -38,6 +38,34 @@ class ScriptValidation(unittest.TestCase):
         del s["scenes"][3]["items"]
         _, errors, _ = scriptgen.validate(s, ART.text)
         self.assertTrue(any("items" in e for e in errors))
+
+
+class GamingMode(unittest.TestCase):
+    GART = articles.load_json_article(ROOT / "examples" / "sample_gaming_article.json")
+    GSCRIPT = json.loads((ROOT / "examples" / "sample_gaming_script.json").read_text(encoding="utf-8"))
+
+    def test_gaming_sample_validates_clean(self):
+        _, errors, warnings = scriptgen.validate(copy.deepcopy(self.GSCRIPT), self.GART.text)
+        self.assertEqual((errors, warnings), ([], []))
+
+    def test_new_template_errors_and_fact_check(self):
+        s = copy.deepcopy(self.GSCRIPT)
+        s["scenes"][1]["rows"] = [{"label": "Only one", "value": "x"}]
+        _, errors, _ = scriptgen.validate(s, self.GART.text)
+        self.assertTrue(any("facts" in e for e in errors))
+        s = copy.deepcopy(self.GSCRIPT)
+        s["scenes"][2]["events"][1]["what"] = "Moved to 30 May 2027"
+        _, errors, warnings = scriptgen.validate(s, self.GART.text)
+        self.assertEqual(errors, [])
+        self.assertTrue(any("2027" in w for w in warnings), warnings)
+
+    def test_policy_drops_photo_for_game_topics_only(self):
+        self.assertEqual(policy.graphic_only_reason(self.GART), "gta")
+        self.assertIsNone(policy.graphic_only_reason(ART))  # PM Surya Ghar article keeps its photo
+        with mock.patch.dict("os.environ", {"KEEP_PHOTO": "1"}):
+            self.assertIsNone(policy.graphic_only_reason(self.GART))
+        with mock.patch.dict("os.environ", {"NO_PHOTO_KEYWORDS": "solar"}):
+            self.assertEqual(policy.graphic_only_reason(ART), None)  # keyword only checked in title/keyword/description
 
 
 class GeminiProvider(unittest.TestCase):
@@ -83,6 +111,7 @@ class Sources(unittest.TestCase):
              "link": "https://e/2"},
         ]
         fake = mock.Mock(); fake.json.return_value = posts; fake.raise_for_status.return_value = None
+        fake.status_code = 200; fake.content = b"[]"
         with mock.patch.object(articles.requests, "get", return_value=fake), tempfile.TemporaryDirectory() as d:
             a = articles.fetch_wp_latest({"3"}, Path(d))
             self.assertEqual(a.id, "2")

@@ -13,7 +13,7 @@ import re
 from .articles import Article
 from .config import ANTHROPIC_MODEL, BRAND_HANDLE_SPOKEN, GEMINI_MODEL, LLM_PROVIDER, SITE_URL
 
-TEMPLATES = ("hook", "stat", "bars", "checklist", "steps", "cta")
+TEMPLATES = ("hook", "stat", "bars", "checklist", "steps", "facts", "timeline", "cta")
 
 SYSTEM = f"""You write scripts for 40-55 second vertical news-explainer videos (YouTube Shorts / Reels) for the Indian channel "{BRAND_HANDLE_SPOKEN}" ({SITE_URL}).
 
@@ -24,14 +24,17 @@ HARD RULES
 - "narration_tts" is the SAME sentence(s) as "narration_hinglish" but written in Devanagari for a Hindi text-to-speech voice, with ALL numbers spelled out in Hindi words (e.g. 78,000 -> अठहत्तर हज़ार, 30-45 -> तीस से पैंतालीस), English brand/terms transliterated into Devanagari (DISCOM -> डिस्कॉम, portal domain spoken as "... डॉट गव डॉट इन").
 - On-screen text is short English or Hinglish: big words, numbers with the rupee sign where relevant.
 - Total spoken length across all scenes: 95-125 Hinglish words.
+- NEWS ABOUT GAMES, FILMS, CELEBRITIES OR BRANDS: the video will contain NO footage, screenshots, trailers or artwork of the product, only text and graphics. Never say "watch this clip/trailer" or describe leaked material or plot spoilers. Say who announced each fact, and label anything the article calls a rumour, leak or report as unconfirmed (hook badge "RUMOUR"); badge "CONFIRMED" only when the article says the company or an official source announced it.
 - The first scene must be template "hook", the last must be "cta". Use 4-6 scenes in total, choosing from the templates below to fit THIS article (do not force a template that the article has no data for).
 
 TEMPLATES (fields are exact):
-hook:      headline (<=18 chars, ALL CAPS), subline (<=34 chars), tagline (<=44 chars, the topic/scheme name), button (<=26 chars)
+hook:      headline (<=18 chars, ALL CAPS), subline (<=34 chars), tagline (<=44 chars, the topic/scheme name), button (<=26 chars), badge (optional: "CONFIRMED", "OFFICIAL", "RUMOUR" or "")
 stat:      tag (<=16 chars CAPS), big (<=14 chars, the one key number/phrase), big_label (<=28), box_label (<=14), box_value (<=22, e.g. "₹75,021 crore"), line1 (<=40), line2 (<=52)
 bars:      tag, title (<=32), bars: [{{label (<=8), value (number), prefix ("₹" or ""), suffix ("" or " units")}}] (2-4 bars), footer1 (<=30, highlighted), footer2 (<=40), footer3 (<=34, optional "" )
 checklist: tag, title (<=24), items: [3-5 strings, each <=44 chars], note (<=30, optional "")
 steps:     tag, title (<=24), steps: [3-7 strings, each <=38 chars], note (<=40, optional "")
+facts:     tag, title (<=24), rows: [{{label (<=16), value (<=22)}}] (3-6 rows, e.g. Release / Platforms / Price), note (<=40, optional "")
+timeline:  tag, title (<=24), events: [{{when (<=18, e.g. "19 Nov 2026"), what (<=44)}}] (3-5 events in date order), note (<=40, optional "")
 cta:       line1 (<=22), line2 (<=18, highlighted), url (<=28, the official website host ONLY if it appears in the article, else the channel site), note (<=24), follow1 (<=22), follow2 (<=26)
 
 Each scene also has: "template", "narration_hinglish", "narration_tts".
@@ -103,6 +106,8 @@ def validate(script: dict, article_text: str) -> tuple[dict, list[str], list[str
         "bars": ["tag", "title", "bars", "footer1"],
         "checklist": ["tag", "title", "items"],
         "steps": ["tag", "title", "steps"],
+        "facts": ["tag", "title", "rows"],
+        "timeline": ["tag", "title", "events"],
         "cta": ["line1", "line2", "url", "follow1", "follow2"],
     }
     words = 0
@@ -128,6 +133,20 @@ def validate(script: dict, article_text: str) -> tuple[dict, list[str], list[str
             sc["items"] = [str(x) for x in sc.get("items", [])][:5]
         if t == "steps":
             sc["steps"] = [str(x) for x in sc.get("steps", [])][:7]
+        if t == "facts":
+            try:
+                sc["rows"] = [dict(label=str(r["label"]), value=str(r["value"])) for r in sc.get("rows", [])][:6]
+            except Exception:
+                errors.append(f"scene {i}: facts rows malformed")
+            if len(sc.get("rows", [])) < 2:
+                errors.append(f"scene {i}: facts needs 3-6 rows")
+        if t == "timeline":
+            try:
+                sc["events"] = [dict(when=str(r["when"]), what=str(r["what"])) for r in sc.get("events", [])][:5]
+            except Exception:
+                errors.append(f"scene {i}: timeline events malformed")
+            if len(sc.get("events", [])) < 2:
+                errors.append(f"scene {i}: timeline needs 3-5 events")
         # fact check: every number shown/spoken must exist in the article
     art_nums = _norm_nums(article_text)
     for i, sc in enumerate(scenes, 1):

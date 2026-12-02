@@ -72,6 +72,12 @@ python -m unittest discover -s tests       # offline tests
 ## Google Pro subscription vs Gemini API key
 Google AI Pro (consumer subscription) aur Gemini **API** alag cheezein hain. Forum par users report karte hain ki Pro subscription API ke rate limits nahi badhata. API key aistudio.google.com/apikey se banti hai, aur uska apna free tier hai (Flash models, rate-limited) jo roz 3 scripts ke liye kaafi hona chahiye. Free tier ke limits aur data-use terms Google ke pricing/terms page par check kar lein, kyunki yeh badalte rehte hain.
 
+## Gaming / film / brand news (GTA VI jaise trending topics)
+- **Naye templates:** `facts` (release date, platforms, price jaisi key-value list) aur `timeline` (dates ke saath delays/announcements). Hook par optional badge: `CONFIRMED`/`OFFICIAL` (hara) ya `RUMOUR` (orange), taaki afwah ko fact ki tarah na dikhaya jaye. Test sample: `examples/sample_gaming_script.json` (test content hai, asli use se pehle facts verify karein).
+- **Game ka footage ya screenshot kabhi use nahi hota.** Rockstar ki [policy](https://support.rockstargames.com/articles/7bNaeoMFTV0iUDGhStTXvz) sirf non-commercial fan use allow karti hai, monetized channel ke liye nahi. Isliye title/keyword mein `gta`, `rockstar`, `playstation`, `xbox`, `marvel`, `netflix`, `trailer` jaise words hon to video article ki photo ke bina, sirf gradient + text + logo se banti hai (log mein: `article image is NOT used`).
+- Keyword list badalne ke liye variable `NO_PHOTO_KEYWORDS` (comma separated, default list ko replace karta hai). Agar aapki article images aapki apni ya AI-bani hain aur aap hamesha photo chahte hain: `KEEP_PHOTO=1`.
+- Script ke prompt mein rule hai: leaks/spoilers describe nahi karne, har fact ke saath bataana ki kisne announce kiya, aur article jise rumour kahe use unconfirmed label karna.
+
 ## Quality aur safety ke guardrails
 - Claude ko sirf article ke facts use karne ka instruction hai. Phir har number (screen + narration) article text se match kiya jata hai; na mile to **Telegram caption aur `draft_script.json` mein warning** aati hai ("30 hazaar" jaisi bolchaal ko 30,000 se match karta hai).
 - Har article ke hisaab se 4 color themes mein se ek chuna jata hai aur 6 templates (hook, stat, bars, checklist, steps, cta) mein se jo article ke data se fit ho wahi use hote hain. YouTube repetitive, mass-produced content ko demonetize kar sakta hai, isliye hook/visuals ko vary karte rahein aur review step mein weak videos reject karein.

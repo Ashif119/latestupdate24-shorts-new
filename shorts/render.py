@@ -131,6 +131,16 @@ class Ctx:
         img = top * (1 - 0.35 * (yy / H))[..., None]
         return Image.fromarray(img.astype(np.uint8), "RGB")
 
+    def rings(self) -> Image.Image:
+        """Soft concentric rings that fill the empty upper half of a graphics-only hook."""
+        if getattr(self, "_rings", None) is None:
+            ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+            d = ImageDraw.Draw(ov)
+            for r, a in ((520, 28), (400, 40), (280, 56), (160, 80)):
+                d.ellipse((W // 2 - r, 650 - r, W // 2 + r, 650 + r), outline=tuple(self.theme["a2"]) + (a,), width=10)
+            self._rings = ov
+        return self._rings
+
     def ramp(self) -> Image.Image:
         if self._ramp is None:
             a = np.zeros((H, 1), dtype=np.uint8)
@@ -183,14 +193,28 @@ def design_dur(sc: dict) -> float:
         return 0.6 + 0.9 * len(sc["items"]) + 0.2 + 1.8
     if t == "steps":
         return 0.5 + 0.85 * len(sc["steps"]) + 0.3 + 1.5
+    if t == "facts":
+        return 0.5 + 0.55 * len(sc["rows"]) + 0.6 + 1.5
+    if t == "timeline":
+        return 0.5 + 0.85 * len(sc["events"]) + 0.3 + 1.5
     return 4.5  # cta
 
 
 def s_hook(ctx, d, t):
     th = ctx.theme
     im = bg(ctx, 1.0 + 0.06 * t / 4, 0.35)
+    if ctx.photo is None:
+        im.paste(ctx.rings(), (0, 0), ctx.rings())
     im.paste(ctx.ramp(), (0, 0), ctx.ramp())
     logo(im, ctx, W // 2, 170, 460, ease(t / 0.6))
+    badge = str(d.get("badge", "")).strip().upper()[:16]
+    if badge:  # CONFIRMED / OFFICIAL (green) or RUMOUR / UNCONFIRMED (orange): never present a rumour as fact
+        p, _ = rise(t, 0.0, 0.4, 0)
+        bw = int(F(40).getlength(badge)) + 80
+        col = th["good"] if badge in ("CONFIRMED", "OFFICIAL") else th["a2"]
+        pill(im, (W // 2 - bw // 2, 1020, W // 2 + bw // 2, 1100), col, p)
+        text(im, (W // 2, 1060), badge, 40, th["tint"] if badge in ("CONFIRMED", "OFFICIAL") else WHITE,
+             display=True, alpha=p)
     p, dy = rise(t, 0.1); text(im, (W // 2, 1180 + dy), d["headline"], 170, th["a1"], display=True, alpha=p, maxw=980)
     p, dy = rise(t, 0.4); text(im, (W // 2, 1340 + dy), d["subline"], 70, WHITE, alpha=p, maxw=980)
     p, dy = rise(t, 0.8); text(im, (W // 2, 1470 + dy), d["tagline"], 48, th["soft"], alpha=p, maxw=980)
@@ -309,6 +333,55 @@ def s_steps(ctx, d, t):
     return im
 
 
+def s_facts(ctx, d, t):
+    """Key/value grid: release date, platforms, price, developer ..."""
+    th = ctx.theme
+    im = bg(ctx, 1.08, 0.84)
+    tag(im, th, d["tag"])
+    p, dy = rise(t, 0.1); text(im, (W // 2, 340 + dy), d["title"], 84, WHITE, display=True, alpha=p, maxw=980)
+    rows = d["rows"]; n = len(rows)
+    step = min(190, 1000 // n)
+    half = min(70, step // 2 - 8)
+    top = 520 + (max(0, 6 - n) * step) // 3
+    for i, r in enumerate(rows):
+        p, dy = rise(t, 0.5 + i * 0.55, 0.45, 40)
+        y = top + i * step
+        pill(im, (70, y - half, 1010, y + half), WHITE, 0.1 * p)
+        text(im, (110, y + dy), str(r["label"]), 38, th["soft"], "lm", alpha=p, maxw=330)
+        text(im, (970, y + dy), str(r["value"]), 48, WHITE, "rm", display=True, alpha=p, maxw=540)
+    if d.get("note"):
+        p, dy = rise(t, 0.5 + n * 0.55 + 0.6); text(im, (W // 2, 1625 + dy), d["note"], 46, th["a1"], alpha=p, maxw=980)
+    footer(im, ctx)
+    return im
+
+
+def s_timeline(ctx, d, t):
+    """Dated events along a vertical line (delays, announcements, launch dates)."""
+    th = ctx.theme
+    im = bg(ctx, 1.08, 0.84)
+    tag(im, th, d["tag"])
+    p, dy = rise(t, 0.1); text(im, (W // 2, 340 + dy), d["title"], 84, WHITE, display=True, alpha=p, maxw=980)
+    ev = d["events"]; n = len(ev)
+    step = min(210, 1000 // n)
+    half = min(84, step // 2 - 8)
+    top = 560 + (max(0, 5 - n) * step) // 3
+    shown = ease((t - 0.5) / max(0.5, 0.85 * n))
+    if n > 1:  # the line grows down as the events appear
+        y_end = top + (n - 1) * step * shown
+        ImageDraw.Draw(im).line((135, top, 135, y_end), fill=th["soft"], width=6)
+    for i, e in enumerate(ev):
+        p, dy = rise(t, 0.5 + i * 0.85, 0.45, 40)
+        y = top + i * step
+        pill(im, (200, y - half, 1010, y + half), WHITE, 0.1 * p)
+        dot(im, 135, y + dy, 26, th["good"] if i == n - 1 else th["a2"], p)
+        text(im, (235, y - 24 + dy), str(e["when"]), 46, th["a1"], "lm", display=True, alpha=p, maxw=740)
+        text(im, (235, y + 28 + dy), str(e["what"]), 38, WHITE, "lm", alpha=p, maxw=740)
+    if d.get("note"):
+        p, dy = rise(t, 0.5 + n * 0.85 + 0.3); text(im, (W // 2, 1625 + dy), d["note"], 46, th["a1"], alpha=p, maxw=980)
+    footer(im, ctx)
+    return im
+
+
 def s_cta(ctx, d, t):
     th = ctx.theme
     im = bg(ctx, 1.0 + 0.05 * t / 4.5, 0.6)
@@ -327,7 +400,8 @@ def s_cta(ctx, d, t):
     return im
 
 
-SCENES = dict(hook=s_hook, stat=s_stat, bars=s_bars, checklist=s_checklist, steps=s_steps, cta=s_cta)
+SCENES = dict(hook=s_hook, stat=s_stat, bars=s_bars, checklist=s_checklist, steps=s_steps,
+              facts=s_facts, timeline=s_timeline, cta=s_cta)
 
 
 def render_frame(ctx: Ctx, sc: dict, t: float, dur: float) -> Image.Image:

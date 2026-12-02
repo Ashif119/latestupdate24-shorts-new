@@ -42,6 +42,11 @@ def cmd_build(a) -> int:
             gh_output(built="false")
             return 0
     print(f"[build] article: {art.title!r} (id={art.id})")
+    from . import policy
+    hit = policy.graphic_only_reason(art)
+    if hit and art.image:
+        print(f"[build] topic keyword {hit!r}: article image is NOT used (graphics-only video, copyright safety)")
+        art.image = None
 
     from . import package, scriptgen
     if a.script_json:

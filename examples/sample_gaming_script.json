@@ -1,0 +1,83 @@
+{
+  "title": "GTA 6 Release Date: Rockstar ne kya confirm kiya?",
+  "description": "GTA VI ki release date, platforms aur ab tak ke delays, sirf official announcements ke hisaab se.",
+  "tags": [
+    "GTA 6 release date",
+    "GTA VI",
+    "Rockstar Games",
+    "GTA 6 news",
+    "gaming news India"
+  ],
+  "official_source": "",
+  "scenes": [
+    {
+      "template": "hook",
+      "headline": "GTA VI",
+      "subline": "Release date confirmed",
+      "tagline": "What Rockstar has said so far",
+      "button": "Full details",
+      "badge": "CONFIRMED",
+      "narration_hinglish": "GTA 6 ka intezaar karne walon ke liye badi khabar. Rockstar ne release date ke baare mein kya confirm kiya hai, jaante hain.",
+      "narration_tts": "जीटीए सिक्स का इंतज़ार करने वालों के लिए बड़ी खबर। रॉकस्टार ने रिलीज़ डेट के बारे में क्या कन्फर्म किया है, जानते हैं।"
+    },
+    {
+      "template": "facts",
+      "tag": "THE BASICS",
+      "title": "GTA VI at a glance",
+      "rows": [
+        {
+          "label": "Game",
+          "value": "Grand Theft Auto VI"
+        },
+        {
+          "label": "Developer",
+          "value": "Rockstar Games"
+        },
+        {
+          "label": "Release",
+          "value": "19 Nov 2026"
+        },
+        {
+          "label": "Platforms",
+          "value": "PS5, Xbox Series X|S"
+        }
+      ],
+      "note": "Source: Rockstar announcement",
+      "narration_hinglish": "Rockstar ke mutabik game 19 November 2026 ko release hoga, PlayStation 5 aur Xbox Series X S ke liye.",
+      "narration_tts": "रॉकस्टार के मुताबिक गेम उन्नीस नवंबर दो हज़ार छब्बीस को रिलीज़ होगा, प्लेस्टेशन फाइव और एक्सबॉक्स सीरीज़ एक्स एस के लिए।"
+    },
+    {
+      "template": "timeline",
+      "tag": "DELAYS",
+      "title": "How the date moved",
+      "events": [
+        {
+          "when": "Dec 2023",
+          "what": "First trailer, 2025 target"
+        },
+        {
+          "when": "May 2025",
+          "what": "Moved to 26 May 2026"
+        },
+        {
+          "when": "Nov 2025",
+          "what": "Moved to 19 Nov 2026"
+        }
+      ],
+      "note": "Rockstar: more time for polish",
+      "narration_hinglish": "Release date pehle 2025 thi, phir 26 May 2026 hui, aur ab 19 November 2026 hai. Rockstar ne kaha ki game ko behtar banane ke liye extra waqt chahiye.",
+      "narration_tts": "रिलीज़ डेट पहले दो हज़ार पच्चीस थी, फिर छब्बीस मई दो हज़ार छब्बीस हुई, और अब उन्नीस नवंबर दो हज़ार छब्बीस है। रॉकस्टार ने कहा कि गेम को बेहतर बनाने के लिए एक्स्ट्रा वक़्त चाहिए।"
+    },
+    {
+      "template": "cta",
+      "line1": "Trust only",
+      "line2": "official news",
+      "url": "latestupdate24.com",
+      "note": "No leaks, no spoilers",
+      "follow1": "FOLLOW for more",
+      "follow2": "Gaming + tech updates",
+      "narration_hinglish": "Leaks aur rumours par bharosa na karein, sirf official announcement dekhein. Aisi khabron ke liye Latest Update 24 ko follow karein.",
+      "narration_tts": "लीक्स और रूमर्स पर भरोसा न करें, सिर्फ़ ऑफ़िशियल अनाउंसमेंट देखें। ऐसी खबरों के लिए लेटेस्ट अपडेट ट्वेंटी फोर को फ़ॉलो करें।"
+    }
+  ]
+}
