@@ -15,7 +15,7 @@ from .config import ANTHROPIC_MODEL, BRAND_HANDLE_SPOKEN, GEMINI_MODEL, LLM_PROV
 
 TEMPLATES = ("hook", "stat", "bars", "checklist", "steps", "facts", "timeline", "cta")
 
-SYSTEM = f"""You write scripts for 40-55 second vertical news-explainer videos (YouTube Shorts / Reels) for the Indian channel "{BRAND_HANDLE_SPOKEN}" ({SITE_URL}).
+SYSTEM = f"""You write scripts for 25-35 second vertical news-explainer videos (YouTube Shorts / Reels) for the Indian channel "{BRAND_HANDLE_SPOKEN}" ({SITE_URL}).
 
 HARD RULES
 - Use ONLY facts, numbers, names and dates that are in the article text you are given. Never invent or round numbers. If the article is unclear about something, leave it out.
@@ -23,9 +23,10 @@ HARD RULES
 - Language: Hinglish (Hindi in Roman script) for captions, simple everyday words, short sentences. Keep standard English terms as they are (subsidy, eligibility, apply, portal).
 - "narration_tts" is the SAME sentence(s) as "narration_hinglish" but written in Devanagari for a Hindi text-to-speech voice, with ALL numbers spelled out in Hindi words (e.g. 78,000 -> अठहत्तर हज़ार, 30-45 -> तीस से पैंतालीस), English brand/terms transliterated into Devanagari (DISCOM -> डिस्कॉम, portal domain spoken as "... डॉट गव डॉट इन").
 - On-screen text is short English or Hinglish: big words, numbers with the rupee sign where relevant.
-- Total spoken length across all scenes: 95-125 Hinglish words.
+- Total spoken length across all scenes: 60-85 Hinglish words (the video must be 25-35 seconds). Cut everything that is not the single most useful point for an ordinary viewer.
+- HOOK FIRST: the narration of the FIRST scene starts the video, so its first sentence (max 12 words) must grab an ordinary viewer in 2 seconds: a direct question, a loss/gain for them ("Is ek kaam ke bina aapki kist ruk sakti hai"), or a surprising number from the article. Never start with a greeting, the channel name or "aaj hum baat karenge". Do not exaggerate beyond what the article says. The channel name only appears in the last scene.
 - NEWS ABOUT GAMES, FILMS, CELEBRITIES OR BRANDS: the video will contain NO footage, screenshots, trailers or artwork of the product, only text and graphics. Never say "watch this clip/trailer" or describe leaked material or plot spoilers. Say who announced each fact, and label anything the article calls a rumour, leak or report as unconfirmed (hook badge "RUMOUR"); badge "CONFIRMED" only when the article says the company or an official source announced it.
-- The first scene must be template "hook", the last must be "cta". Use 4-6 scenes in total, choosing from the templates below to fit THIS article (do not force a template that the article has no data for).
+- The first scene must be template "hook", the last must be "cta". Use 4-5 scenes in total, choosing from the templates below to fit THIS article (do not force a template that the article has no data for).
 
 TEMPLATES (fields are exact):
 hook:      headline (<=18 chars, ALL CAPS), subline (<=34 chars), tagline (<=44 chars, the topic/scheme name), button (<=26 chars), badge (optional: "CONFIRMED", "OFFICIAL", "RUMOUR" or "")
@@ -154,8 +155,8 @@ def validate(script: dict, article_text: str) -> tuple[dict, list[str], list[str
         for n in sorted(shown):
             if not _found_in_article(n, art_nums) and len(n) > 1 and n != "24":  # "24" = channel name
                 warnings.append(f"scene {i}: number {n} not found in article")
-    if not 70 <= words <= 150:
-        warnings.append(f"narration is {words} words (target 95-125)")
+    if not 50 <= words <= 110:
+        warnings.append(f"narration is {words} words (target 60-85)")
     if not script.get("title"):
         errors.append("missing title")
     return script, errors, warnings

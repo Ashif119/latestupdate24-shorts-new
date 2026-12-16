@@ -4,9 +4,7 @@ name: Daily Shorts
 # into ONE Short. If there is no new article the run ends quietly.
 on:
   schedule:
-    - cron: "30 3 * * *"
-    - cron: "30 8 * * *"
-    - cron: "30 13 * * *"
+    - cron: "30 13 * * *"   # 1 video/day at 19:00 IST (best topic only)
   workflow_dispatch:
     inputs:
       post_id:

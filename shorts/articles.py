@@ -17,6 +17,7 @@ from pathlib import Path
 
 import requests
 
+from . import topics
 from .config import MAX_AGE_DAYS, SITE_URL
 
 UA = {"User-Agent": "latestupdate24-shorts/1.0 (+https://latestupdate24.com)"}
@@ -126,6 +127,8 @@ def fetch_wp_latest(done_ids: set[str], img_root: Path, post_id: str = "") -> Ar
     print(f"[articles] API returned {len(posts)} published posts; MAX_AGE_DAYS={MAX_AGE_DAYS} "
           f"(0 = no age limit); already processed: {len(done_ids)}")
     now = datetime.now(timezone.utc)
+    floor = topics.min_score()
+    candidates: list[tuple[int, float, dict]] = []  # (topic score, -age, post)
     for p in posts:
         pid = str(p["id"])
         try:
@@ -138,6 +141,16 @@ def fetch_wp_latest(done_ids: set[str], img_root: Path, post_id: str = "") -> Ar
         if MAX_AGE_DAYS > 0 and age > MAX_AGE_DAYS:
             print(f"[articles]   post {pid} ({age:.1f} days old): skipped, older than MAX_AGE_DAYS")
             continue
-        print(f"[articles]   post {pid} ({age:.1f} days old): selected")
-        return _wp_to_article(p, img_root / pid)
-    return None
+        title = html.unescape(re.sub(r"<[^>]+>", "", p["title"]["rendered"])).strip()
+        sc = topics.score(title, "", html_to_text(p.get("excerpt", {}).get("rendered", "")))
+        if sc < floor:
+            print(f"[articles]   post {pid} ({age:.1f} days old): skipped, low-demand topic (score {sc} < {floor}): {title[:60]}")
+            continue
+        print(f"[articles]   post {pid} ({age:.1f} days old): candidate, topic score {sc}: {title[:60]}")
+        candidates.append((sc, -age, p))
+    if not candidates:
+        return None
+    candidates.sort(key=lambda c: (c[0], c[1]), reverse=True)  # best topic first, newest on ties
+    sc, _, p = candidates[0]
+    print(f"[articles] selected post {p['id']} (topic score {sc})")
+    return _wp_to_article(p, img_root / str(p["id"]))

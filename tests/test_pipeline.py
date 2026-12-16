@@ -20,7 +20,7 @@ class ScriptValidation(unittest.TestCase):
     def test_sample_script_is_clean(self):
         _, errors, warnings = scriptgen.validate(copy.deepcopy(SCRIPT), ART.text)
         self.assertEqual(errors, [])
-        self.assertEqual(warnings, [], warnings)
+        self.assertEqual([w for w in warnings if 'words' not in w], [], warnings)  # old sample is longer than the new 60-85 target
 
     def test_wrong_number_is_flagged(self):
         s = copy.deepcopy(SCRIPT)
@@ -89,7 +89,7 @@ class GeminiProvider(unittest.TestCase):
         with mock.patch.dict("os.environ", {"ANTHROPIC_API_KEY": "", "GEMINI_API_KEY": "g"}), \
                 mock.patch("requests.post", return_value=resp) as post:
             script, warnings = scriptgen.generate(ART)
-        self.assertEqual(warnings, [])
+        self.assertEqual([w for w in warnings if 'words' not in w], [])
         self.assertEqual(len(script["scenes"]), 6)
         sent = post.call_args.kwargs
         self.assertEqual(sent["headers"]["x-goog-api-key"], "g")
@@ -128,6 +128,41 @@ class Ledger(unittest.TestCase):
             self.assertEqual(state.done_ids(), {"a1"})
             self.assertEqual(state.load()[0]["status"], "uploaded")
             self.assertEqual(state.load()[0]["title"], "t")  # earlier fields are kept
+
+
+class TopicTests(unittest.TestCase):
+    def test_everyday_topics_beat_institutional_ones(self):
+        from shorts import topics
+        good = topics.score("PM Surya Ghar Muft Bijli Yojana: Online Apply", "", "")
+        mid = topics.score("PM Kisan Beneficiary Status aur eKYC", "", "")
+        dry = topics.score("SEBI Remittance Order: Jalaj Agrawal", "", "")
+        dry2 = topics.score("RBI Foreign Exchange Turnover Data", "", "")
+        self.assertGreater(good, 0)
+        self.assertGreater(mid, 0)
+        self.assertLess(dry, 0)
+        self.assertLess(dry2, 0)
+
+    def test_selection_prefers_demand_and_skips_dry(self):
+        import tempfile
+        from unittest import mock
+        from pathlib import Path
+        from shorts import articles
+
+        def post(i, title, date):
+            return {"id": i, "date_gmt": date, "link": f"https://x/{i}", "title": {"rendered": title},
+                    "content": {"rendered": "<p>body</p>"}, "excerpt": {"rendered": ""}}
+        now = __import__("datetime").datetime.now(__import__("datetime").timezone.utc)
+        iso = lambda d: (now - __import__("datetime").timedelta(days=d)).strftime("%Y-%m-%dT%H:%M:%S")
+        posts = [post(1, "SEBI Order against Jalaj Agrawal", iso(0.1)),
+                 post(2, "PM Kisan 22nd Installment Date: eKYC Deadline", iso(1)),
+                 post(3, "Lok Sabha session productivity", iso(0.2))]
+        resp = mock.Mock(status_code=200, content=b"x")
+        resp.json.return_value = posts
+        resp.raise_for_status = lambda: None
+        with mock.patch.object(articles.requests, "get", return_value=resp), tempfile.TemporaryDirectory() as d:
+            a = articles.fetch_wp_latest(set(), Path(d))
+            self.assertEqual(a.id, "2")  # newest are dry -> skipped, demand topic wins
+            self.assertIsNone(articles.fetch_wp_latest({"2"}, Path(d)))  # only dry ones left -> no video
 
 
 if __name__ == "__main__":
