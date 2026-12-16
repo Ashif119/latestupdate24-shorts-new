@@ -91,10 +91,7 @@ jobs:
       - name: Commit state ledger
         if: steps.build.outputs.built == 'true'
         run: |
-          git config user.name "shorts-bot"
-          git config user.email "shorts-bot@users.noreply.github.com"
-          git add state/processed.json
-          git diff --cached --quiet || { git commit -m "state: built ${{ steps.build.outputs.id }} [skip ci]"; git pull --rebase -q; git push -q; }
+          bash tools/commit_state.sh "state: built ${{ steps.build.outputs.id }} [skip ci]" "${{ github.ref_name }}"
 
       - name: Tell me if the build failed
         if: failure()
@@ -115,6 +112,8 @@ jobs:
     environment: youtube-upload
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
 
       - uses: actions/setup-python@v5
         with:
@@ -143,7 +142,4 @@ jobs:
 
       - name: Commit state ledger
         run: |
-          git config user.name "shorts-bot"
-          git config user.email "shorts-bot@users.noreply.github.com"
-          git add state/processed.json
-          git diff --cached --quiet || { git commit -m "state: uploaded [skip ci]"; git pull --rebase -q; git push -q; }
+          bash tools/commit_state.sh "state: uploaded [skip ci]" "${{ github.ref_name }}"
