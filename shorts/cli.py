@@ -92,7 +92,22 @@ def cmd_upload(a) -> int:
 
     d = Path(a.dir)
     meta = json.loads((d / "youtube_metadata.json").read_text(encoding="utf-8"))
-    vid = youtube.upload(d / "short.mp4", meta, a.privacy)
+    try:
+        vid = youtube.upload(d / "short.mp4", meta, a.privacy)
+    except Exception as e:
+        if "invalid_grant" in str(e):
+            msg = ("❌ YouTube token expire/revoke ho gaya (invalid_grant). Video build ho chuki hai aur 14 din tak "
+                   "Actions artifact me rakhi hai. Fix: Google Cloud -> OAuth consent screen/Audience me app ko "
+                   "'In production' karo, phir tools/youtube_auth.py se naya YT_REFRESH_TOKEN banakar GitHub secret "
+                   "badlo, aur is run par 'Re-run failed jobs' dabao.\n"
+                   f"{os.getenv('GITHUB_SERVER_URL', '')}/{os.getenv('GITHUB_REPOSITORY', '')}/actions/runs/{os.getenv('GITHUB_RUN_ID', '')}")
+            print(msg)
+            try:
+                notify.message(msg)
+            except Exception:
+                pass
+            return 1
+        raise
     url = f"https://youtube.com/shorts/{vid}"
     meta.update(upload_status="UPLOADED", video_id=vid, youtube_url=url, privacy=a.privacy)
     (d / "youtube_metadata.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
