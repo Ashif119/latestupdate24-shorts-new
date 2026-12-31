@@ -50,7 +50,7 @@ def cmd_build(a) -> int:
 
     from . import package, scriptgen
     if a.script_json:
-        script, warnings = scriptgen.load_script(a.script_json, art.text)
+        script, warnings = scriptgen.load_script(a.script_json, art.text, art.links)
     else:
         script, warnings = scriptgen.generate(art)
     if warnings:

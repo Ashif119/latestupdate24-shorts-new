@@ -8,7 +8,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from . import tts
+from . import footage, tts
 from .articles import Article
 from .config import BRAND_NAME, SITE_URL, YT_CATEGORY_ID
 from .render import (Ctx, captions, mix_audio, plan, preview_frames, render_scenes)
@@ -27,7 +27,7 @@ def _hashtag(tag: str) -> str:
     return f"#{t}" if t else ""
 
 
-def youtube_metadata(article: Article, script: dict, warnings: list[str]) -> dict:
+def youtube_metadata(article: Article, script: dict, warnings: list[str], credits: list[str] | None = None) -> dict:
     official = script.get("official_source", "")
     if official not in article.links:  # only trust links that really are in the article
         official = ""
@@ -43,6 +43,8 @@ def youtube_metadata(article: Article, script: dict, warnings: list[str]) -> dic
             f"Poora article: {article.link or SITE_URL}"]
     if official:
         desc.append(f"Official source: {official}")
+    if credits:
+        desc += ["", "Stock footage:", *credits]
     desc += ["", "Yeh video article ki jaankari par based hai. Koi bhi faisla lene se pehle official source par details zaroor verify karein.",
              "Voiceover: AI-generated.", "", " ".join(dict.fromkeys(hashtags))]
     return {
@@ -80,8 +82,9 @@ def build(article: Article, script: dict, out_dir: Path, warnings: list[str], en
 
     # 2. picture
     ctx = Ctx(article.id, article.image)
-    silent = render_scenes(ctx, scenes, pl, caps, work)
-    preview_frames(ctx, scenes, pl, caps, out_dir / "assets" / "scenes")
+    bgs, credits = footage.prepare(scenes, [p["dur"] for p in pl], article.links + [article.link], work)
+    silent = render_scenes(ctx, scenes, pl, caps, work, bgs)
+    preview_frames(ctx, scenes, pl, caps, out_dir / "assets" / "scenes", bgs)
 
     # 3. sound: mix -> normalise -> mp3 (reference format: 24 kHz mono 48k) -> mux
     raw = work / "voice_raw.wav"
@@ -100,7 +103,7 @@ def build(article: Article, script: dict, out_dir: Path, warnings: list[str], en
     # 4. text files
     srt = "\n".join(f"{i}\n{_ts(a)} --> {_ts(b)}\n{c}\n" for i, (a, b, c) in enumerate(caps, 1))
     (out_dir / "subtitles.srt").write_text(srt, encoding="utf-8")
-    meta = youtube_metadata(article, script, warnings)
+    meta = youtube_metadata(article, script, warnings, credits)
     (out_dir / "youtube_metadata.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
     draft = {
         "article_id": article.id, "article_title": article.title, "article_link": article.link,

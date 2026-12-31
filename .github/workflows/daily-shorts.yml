@@ -57,6 +57,11 @@ jobs:
           sudo apt-get install -y -qq ffmpeg
           pip install -r requirements.txt
 
+      - name: Install browser for screen recordings
+        if: ${{ vars.SCREEN_RECORD != '0' }}
+        continue-on-error: true   # if this fails the video simply uses stock clips / graphics instead
+        run: python -m playwright install --with-deps chromium
+
       - name: Cache TTS models
         uses: actions/cache@v4
         with:
@@ -68,6 +73,9 @@ jobs:
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          FOOTAGE: ${{ vars.FOOTAGE || '1' }}
+          SCREEN_RECORD: ${{ vars.SCREEN_RECORD || '1' }}
           POST_ID: ${{ github.event.inputs.post_id }}
         run: python -m shorts.cli build --post-id "$POST_ID" --out out
 

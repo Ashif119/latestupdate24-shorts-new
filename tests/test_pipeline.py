@@ -20,7 +20,7 @@ class ScriptValidation(unittest.TestCase):
     def test_sample_script_is_clean(self):
         _, errors, warnings = scriptgen.validate(copy.deepcopy(SCRIPT), ART.text)
         self.assertEqual(errors, [])
-        self.assertEqual([w for w in warnings if 'words' not in w], [], warnings)  # old sample is longer than the new 60-85 target
+        self.assertEqual([w for w in warnings if 'words' not in w and 'clip' not in w], [], warnings)  # old sample predates clip scenes / the 60-85 word target
 
     def test_wrong_number_is_flagged(self):
         s = copy.deepcopy(SCRIPT)
@@ -46,7 +46,7 @@ class GamingMode(unittest.TestCase):
 
     def test_gaming_sample_validates_clean(self):
         _, errors, warnings = scriptgen.validate(copy.deepcopy(self.GSCRIPT), self.GART.text)
-        self.assertEqual((errors, warnings), ([], []))
+        self.assertEqual((errors, [w for w in warnings if 'clip' not in w]), ([], []))
 
     def test_new_template_errors_and_fact_check(self):
         s = copy.deepcopy(self.GSCRIPT)
@@ -89,7 +89,7 @@ class GeminiProvider(unittest.TestCase):
         with mock.patch.dict("os.environ", {"ANTHROPIC_API_KEY": "", "GEMINI_API_KEY": "g"}), \
                 mock.patch("requests.post", return_value=resp) as post:
             script, warnings = scriptgen.generate(ART)
-        self.assertEqual([w for w in warnings if 'words' not in w], [])
+        self.assertEqual([w for w in warnings if 'words' not in w and 'clip' not in w], [])
         self.assertEqual(len(script["scenes"]), 6)
         sent = post.call_args.kwargs
         self.assertEqual(sent["headers"]["x-goog-api-key"], "g")
@@ -163,6 +163,35 @@ class TopicTests(unittest.TestCase):
             a = articles.fetch_wp_latest(set(), Path(d))
             self.assertEqual(a.id, "2")  # newest are dry -> skipped, demand topic wins
             self.assertIsNone(articles.fetch_wp_latest({"2"}, Path(d)))  # only dry ones left -> no video
+
+
+class ClipScenes(unittest.TestCase):
+    def _script(self):
+        s = copy.deepcopy(SCRIPT)
+        s["scenes"].insert(1, {"template": "clip", "label": "SOLAR ON ROOFTOPS", "visual": "stock",
+                               "stock_query": "rooftop solar panels india!!", "narration_hinglish": "Chhat par solar lagwaiye.",
+                               "narration_tts": "छत पर सोलर लगवाइए।"})
+        return s
+
+    def test_clip_scene_valid_and_query_sanitised(self):
+        s, errors, warnings = scriptgen.validate(self._script(), ART.text, ART.links)
+        self.assertEqual(errors, [])
+        self.assertEqual(s["scenes"][1]["stock_query"], "rooftop solar panels india")
+        self.assertFalse([w for w in warnings if "clip" in w])
+
+    def test_screen_url_must_come_from_article(self):
+        s = self._script()
+        s["scenes"][1].update(visual="screen", screen_url="https://evil.example/login")
+        s, errors, warnings = scriptgen.validate(s, ART.text, ART.links)
+        self.assertEqual(errors, [])
+        self.assertEqual((s["scenes"][1]["visual"], s["scenes"][1]["screen_url"]), ("stock", ""))
+        self.assertTrue([w for w in warnings if "screen_url" in w])
+
+    def test_clip_needs_visual(self):
+        s = self._script()
+        s["scenes"][1]["visual"] = "movie"
+        _, errors, _ = scriptgen.validate(s, ART.text, ART.links)
+        self.assertTrue(errors)
 
 
 if __name__ == "__main__":

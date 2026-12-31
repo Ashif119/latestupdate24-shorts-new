@@ -89,3 +89,12 @@ Google AI Pro (consumer subscription) aur Gemini **API** alag cheezein hain. For
 
 ## Files
 `shorts/articles.py` source · `scriptgen.py` Claude + fact-check · `tts.py` Edge/Piper · `render.py` templates + ffmpeg · `package.py` SRT/metadata · `notify.py` Telegram · `youtube.py` upload · `cli.py` commands · `.github/workflows/daily-shorts.yml`.
+
+
+## Real footage (stock clips + screen recording)
+Videos ab sirf graphic cards nahi hain: script ke beech ke scenes `clip` hote hain jinke peeche asli video chalti hai, aur har ~3.5 second par cut/zoom aata hai.
+
+- **Stock clips**: Pexels API se (free). pexels.com/api par free key banayein aur GitHub secret `PEXELS_API_KEY` me daalein. Bina key ke clip scenes graphic fallback par chalte hain. Clip ka credit video description me apne aap aa jata hai.
+- **Screen recording**: jab narration kisi official website ki baat kare, script article ke hi link ko `screen_url` banati hai aur Playwright us **public** page ko scroll karke record karta hai (koi login/form nahi). Kuch sarkari sites GitHub ke servers ko block karti hain; aisa hone par stock clip ya graphic use hota hai.
+- Band karna ho: repo variable `FOOTAGE=0` (sab graphic) ya `SCREEN_RECORD=0` (sirf screen recording band). `CUT_EVERY` (default 3.5) cuts ka gap badalta hai.
+- AI-generated video nahi hai, isliye "Altered content" label ki zaroorat nahi, par stock clip kisi asli ghatna ka saboot nahi hai: script ko generic mahaul wale clips hi maangne ko kaha gaya hai. Telegram par review ke waqt check zaroor karein.

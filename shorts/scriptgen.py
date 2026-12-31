@@ -13,7 +13,7 @@ import re
 from .articles import Article
 from .config import ANTHROPIC_MODEL, BRAND_HANDLE_SPOKEN, GEMINI_MODEL, LLM_PROVIDER, SITE_URL
 
-TEMPLATES = ("hook", "stat", "bars", "checklist", "steps", "facts", "timeline", "cta")
+TEMPLATES = ("hook", "stat", "bars", "checklist", "steps", "facts", "timeline", "clip", "cta")
 
 SYSTEM = f"""You write scripts for 25-35 second vertical news-explainer videos (YouTube Shorts / Reels) for the Indian channel "{BRAND_HANDLE_SPOKEN}" ({SITE_URL}).
 
@@ -26,6 +26,7 @@ HARD RULES
 - Total spoken length across all scenes: 60-85 Hinglish words (the video must be 25-35 seconds). Cut everything that is not the single most useful point for an ordinary viewer.
 - HOOK FIRST: the narration of the FIRST scene starts the video, so its first sentence (max 12 words) must grab an ordinary viewer in 2 seconds: a direct question, a loss/gain for them ("Is ek kaam ke bina aapki kist ruk sakti hai"), or a surprising number from the article. Never start with a greeting, the channel name or "aaj hum baat karenge". Do not exaggerate beyond what the article says. The channel name only appears in the last scene.
 - NEWS ABOUT GAMES, FILMS, CELEBRITIES OR BRANDS: the video will contain NO footage, screenshots, trailers or artwork of the product, only text and graphics. Never say "watch this clip/trailer" or describe leaked material or plot spoilers. Say who announced each fact, and label anything the article calls a rumour, leak or report as unconfirmed (hook badge "RUMOUR"); badge "CONFIRMED" only when the article says the company or an official source announced it.
+- REAL FOOTAGE: at least 2 of the middle scenes should be "clip" scenes (real moving video, which keeps viewers watching better than text cards); use the data templates (stat, steps, checklist...) only for the few numbers/steps that really need a card. Stock footage only sets the mood, so never describe it as the actual event, person or place in the news. Use visual "screen" only when the narration talks about visiting/using one of the candidate-link websites. stock_query must be generic (no people's names, no brands, no politicians).
 - The first scene must be template "hook", the last must be "cta". Use 4-5 scenes in total, choosing from the templates below to fit THIS article (do not force a template that the article has no data for).
 
 TEMPLATES (fields are exact):
@@ -36,6 +37,7 @@ checklist: tag, title (<=24), items: [3-5 strings, each <=44 chars], note (<=30,
 steps:     tag, title (<=24), steps: [3-7 strings, each <=38 chars], note (<=40, optional "")
 facts:     tag, title (<=24), rows: [{{label (<=16), value (<=22)}}] (3-6 rows, e.g. Release / Platforms / Price), note (<=40, optional "")
 timeline:  tag, title (<=24), events: [{{when (<=18, e.g. "19 Nov 2026"), what (<=44)}}] (3-5 events in date order), note (<=40, optional "")
+clip:      label (<=30, short ALL CAPS on-screen kicker, no numbers unless in the article), visual ("stock" or "screen"), stock_query (2-4 plain ENGLISH words for a free stock-video search, describing a generic scene that fits what is being said, e.g. "farmer mobile phone field", "rooftop solar panels", "indian family home"), screen_url (only for visual "screen": ONE URL copied from the candidate links list, an official public page; otherwise ""). Footage is real video behind the label and captions, so NO other on-screen text fields.
 cta:       line1 (<=22), line2 (<=18, highlighted), url (<=28, the official website host ONLY if it appears in the article, else the channel site), note (<=24), follow1 (<=22), follow2 (<=26)
 
 Each scene also has: "template", "narration_hinglish", "narration_tts".
@@ -62,7 +64,7 @@ def _norm_nums(s: str) -> set[str]:
 def _onscreen_strings(scene: dict) -> list[str]:
     vals: list[str] = []
     for k, v in scene.items():
-        if k in ("template", "narration_tts"):
+        if k in ("template", "narration_tts", "visual", "stock_query", "screen_url"):
             continue
         if isinstance(v, str):
             vals.append(v)
@@ -90,10 +92,11 @@ def _found_in_article(n: str, art_nums: set[str]) -> bool:
     return any(f * m == int(f * m) and str(int(f * m)) in art_nums for m in UNIT_MULT)
 
 
-def validate(script: dict, article_text: str) -> tuple[dict, list[str], list[str]]:
+def validate(script: dict, article_text: str, article_links: list[str] | None = None) -> tuple[dict, list[str], list[str]]:
     """Returns (script, errors, warnings). Errors make the script unusable."""
     errors: list[str] = []
     warnings: list[str] = []
+    article_links = article_links or []
     scenes = script.get("scenes")
     if not isinstance(scenes, list) or not (3 <= len(scenes) <= 7):
         return script, ["scenes must be a list of 4-6 items"], warnings
@@ -109,6 +112,7 @@ def validate(script: dict, article_text: str) -> tuple[dict, list[str], list[str
         "steps": ["tag", "title", "steps"],
         "facts": ["tag", "title", "rows"],
         "timeline": ["tag", "title", "events"],
+        "clip": ["label", "visual"],
         "cta": ["line1", "line2", "url", "follow1", "follow2"],
     }
     words = 0
@@ -130,6 +134,16 @@ def validate(script: dict, article_text: str) -> tuple[dict, list[str], list[str
                 errors.append(f"scene {i}: bars malformed")
             if len(sc.get("bars", [])) < 2:
                 errors.append(f"scene {i}: bars needs 2-4 entries")
+        if t == "clip":
+            if sc.get("visual") not in ("stock", "screen"):
+                errors.append(f"scene {i}: clip visual must be 'stock' or 'screen'")
+            if not sc.get("stock_query") and not (sc.get("visual") == "screen" and sc.get("screen_url")):
+                errors.append(f"scene {i}: clip needs stock_query")
+            if sc.get("visual") == "screen" and sc.get("screen_url") and sc["screen_url"] not in article_links:
+                warnings.append(f"scene {i}: screen_url is not a link from the article; ignored")
+                sc["screen_url"] = ""
+                sc["visual"] = "stock"
+            sc["stock_query"] = re.sub(r"[^A-Za-z0-9 ]+", " ", str(sc.get("stock_query", ""))).strip()[:60]
         if t == "checklist":
             sc["items"] = [str(x) for x in sc.get("items", [])][:5]
         if t == "steps":
@@ -155,6 +169,8 @@ def validate(script: dict, article_text: str) -> tuple[dict, list[str], list[str
         for n in sorted(shown):
             if not _found_in_article(n, art_nums) and len(n) > 1 and n != "24":  # "24" = channel name
                 warnings.append(f"scene {i}: number {n} not found in article")
+    if not any(sc.get("template") == "clip" for sc in scenes):
+        warnings.append("no real-footage (clip) scene in this script")
     if not 50 <= words <= 110:
         warnings.append(f"narration is {words} words (target 60-85)")
     if not script.get("title"):
@@ -242,7 +258,7 @@ def generate(article: Article, attempts: int = 3) -> tuple[dict, list[str]]:
             last_err = f"invalid JSON: {e}"
             feedback = f"\n\nYour previous reply was not valid JSON ({e}). Reply with the JSON object only."
             continue
-        script, errors, warnings = validate(script, article.text)
+        script, errors, warnings = validate(script, article.text, article.links)
         if not errors:
             if not warnings:
                 return script, []
@@ -257,9 +273,9 @@ def generate(article: Article, attempts: int = 3) -> tuple[dict, list[str]]:
     raise RuntimeError(f"script generation failed: {last_err}")
 
 
-def load_script(path: str, article_text: str = "") -> tuple[dict, list[str]]:
+def load_script(path: str, article_text: str = "", article_links: list[str] | None = None) -> tuple[dict, list[str]]:
     script = json.loads(open(path, encoding="utf-8").read())
-    script, errors, warnings = validate(script, article_text) if article_text else (script, [], [])
+    script, errors, warnings = validate(script, article_text, article_links) if article_text else (script, [], [])
     if errors:
         raise RuntimeError("script invalid: " + "; ".join(errors))
     return script, warnings

@@ -185,6 +185,8 @@ def design_dur(sc: dict) -> float:
     t = sc["template"]
     if t == "hook":
         return 4.0
+    if t == "clip":
+        return 4.0
     if t == "stat":
         return 5.0
     if t == "bars":
@@ -400,8 +402,66 @@ def s_cta(ctx, d, t):
     return im
 
 
+# ---- footage ("clip") scenes: real video behind a label, caption and logo
+def _clip_shade(ctx) -> Image.Image:
+    if getattr(ctx, "_shade", None) is None:
+        a = np.zeros((H, 1), dtype=np.uint8)
+        for y in range(H):
+            top = int(130 * max(0.0, 1 - y / 320))
+            bot = 0 if y < 1000 else int(205 * min(1.0, (y - 1000) / 700))
+            a[y, 0] = max(top, bot)
+        layer = Image.new("RGBA", (W, H), (4, 10, 24, 0))
+        layer.putalpha(Image.fromarray(np.repeat(a, W, axis=1), "L"))
+        ctx._shade = layer
+    return ctx._shade
+
+
+def clip_overlay(im: Image.Image, ctx: Ctx, d: dict) -> Image.Image:
+    im.paste(_clip_shade(ctx), (0, 0), _clip_shade(ctx))
+    if d.get("label"):
+        tag(im, ctx.theme, str(d["label"]).upper()[:34])
+    footer(im, ctx)
+    return im
+
+
+def s_clip(ctx, d, t):
+    """Graphic stand-in used when no footage could be fetched (no API key, offline, blocked site)."""
+    th = ctx.theme
+    im = bg(ctx, 1.0 + 0.05 * t / 4, 0.45)
+    im.paste(ctx.rings(), (0, 0), ctx.rings())
+    p, dy = rise(t, 0.1)
+    text(im, (W // 2, 760 + dy), str(d.get("label", "")).upper(), 120, th["a1"], display=True, alpha=p, maxw=940)
+    return clip_overlay(im, ctx, {})
+
+
+def _bg_frames(path: Path, n: int):
+    """Yields n RGB frames from a prepared background mp4 (holds the last frame if it runs short)."""
+    pr = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-i", str(path), "-f", "rawvideo", "-pix_fmt", "rgb24",
+                           "-s", f"{W}x{H}", "-r", str(FPS), "-"], stdout=subprocess.PIPE)
+    size, last = W * H * 3, None
+    try:
+        for _ in range(n):
+            buf = pr.stdout.read(size)
+            if len(buf) < size:
+                buf = last if last else bytes(size)
+            last = buf
+            yield Image.frombuffer("RGB", (W, H), buf, "raw", "RGB", 0, 1).copy()
+    finally:
+        pr.stdout.close()
+        pr.terminate()
+        pr.wait()
+
+
+def bg_frame(path: Path, t: float) -> Image.Image:
+    out = subprocess.run(["ffmpeg", "-loglevel", "error", "-ss", f"{t:.2f}", "-i", str(path), "-frames:v", "1",
+                          "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-"], capture_output=True).stdout
+    if len(out) < W * H * 3:
+        return Image.new("RGB", (W, H), (0, 0, 0))
+    return Image.frombuffer("RGB", (W, H), out[:W * H * 3], "raw", "RGB", 0, 1).copy()
+
+
 SCENES = dict(hook=s_hook, stat=s_stat, bars=s_bars, checklist=s_checklist, steps=s_steps,
-              facts=s_facts, timeline=s_timeline, cta=s_cta)
+              facts=s_facts, timeline=s_timeline, cta=s_cta, clip=s_clip)
 
 
 def render_frame(ctx: Ctx, sc: dict, t: float, dur: float) -> Image.Image:
@@ -495,7 +555,7 @@ def mix_audio(pl: list[dict], wavs: list[Path], total: float, out_wav: Path, sr:
         w.writeframes((np.clip(mix, -1, 1) * 32767).astype(np.int16).tobytes())
 
 
-def render_scenes(ctx: Ctx, scenes, pl, caps, workdir: Path) -> Path:
+def render_scenes(ctx: Ctx, scenes, pl, caps, workdir: Path, bgs: dict | None = None) -> Path:
     workdir.mkdir(parents=True, exist_ok=True)
     files = []
     for k, (sc, p) in enumerate(zip(scenes, pl)):
@@ -507,9 +567,13 @@ def render_scenes(ctx: Ctx, scenes, pl, caps, workdir: Path) -> Path:
             ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
              "-r", str(FPS), "-i", "-", "-vf", vf, "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
              "-pix_fmt", "yuv420p", str(tmp)], stdin=subprocess.PIPE)
+        frames = _bg_frames(bgs[k], n) if bgs and k in bgs else None
         for i in range(n):
             tl = i / FPS
-            im = render_frame(ctx, sc, tl, p["dur"])
+            if frames is not None:
+                im = clip_overlay(next(frames), ctx, sc)
+            else:
+                im = render_frame(ctx, sc, tl, p["dur"])
             im = draw_caption(im, _cap_at(caps, p["start"] + tl))
             pr.stdin.write(im.tobytes())
         pr.stdin.close()
@@ -517,7 +581,8 @@ def render_scenes(ctx: Ctx, scenes, pl, caps, workdir: Path) -> Path:
             raise RuntimeError(f"ffmpeg failed on scene {k + 1}")
         os.replace(tmp, final)
         files.append(final)
-        print(f"[render] scene {k + 1}/{len(scenes)} ({sc['template']}) {p['dur']:.1f}s")
+        kind = sc["template"] + (" +footage" if bgs and k in bgs else (" (graphic fallback)" if sc["template"] == "clip" else ""))
+        print(f"[render] scene {k + 1}/{len(scenes)} ({kind}) {p['dur']:.1f}s")
     lst = workdir / "list.txt"
     lst.write_text("".join(f"file '{f.name}'\n" for f in files))
     silent = workdir / "video_silent.mp4"
@@ -526,9 +591,10 @@ def render_scenes(ctx: Ctx, scenes, pl, caps, workdir: Path) -> Path:
     return silent
 
 
-def preview_frames(ctx: Ctx, scenes, pl, caps, out_dir: Path) -> None:
+def preview_frames(ctx: Ctx, scenes, pl, caps, out_dir: Path, bgs: dict | None = None) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     for k, (sc, p) in enumerate(zip(scenes, pl)):
         t = p["dur"] * 0.85
-        draw_caption(render_frame(ctx, sc, t, p["dur"]), _cap_at(caps, p["start"] + t)).save(
+        base = clip_overlay(bg_frame(bgs[k], t), ctx, sc) if bgs and k in bgs else render_frame(ctx, sc, t, p["dur"])
+        draw_caption(base, _cap_at(caps, p["start"] + t)).save(
             out_dir / f"scene_{k + 1:02d}.png")

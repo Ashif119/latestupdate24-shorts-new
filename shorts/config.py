@@ -33,3 +33,9 @@ MAX_AGE_DAYS = float(os.getenv("MAX_AGE_DAYS", "3"))
 # --- YouTube ---
 YT_PRIVACY = os.getenv("YT_PRIVACY", "private")         # private | unlisted | public
 YT_CATEGORY_ID = os.getenv("YT_CATEGORY_ID", "25")      # 25 = News & Politics, 27 = Education
+
+# --- real footage (stock clips + screen recordings) ---
+PEXELS_API_KEY = os.getenv("PEXELS_API_KEY", "")
+FOOTAGE = os.getenv("FOOTAGE", "1") != "0"                 # 0 = graphics only, like before
+SCREEN_RECORD = os.getenv("SCREEN_RECORD", "1") != "0"     # needs playwright + chromium
+CUT_EVERY = float(os.getenv("CUT_EVERY", "3.5"))           # seconds between cuts on footage scenes
